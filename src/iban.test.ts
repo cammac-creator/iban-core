@@ -328,3 +328,25 @@ function findValidCheckDigits(cc: string, bban: string): string {
   }
   throw new Error(`No valid check digits for ${cc}${bban}`);
 }
+
+describe('the charset gate runs before Unicode case-folding', () => {
+  // toUpperCase() maps some non-ASCII into A-Z — ﬁ→FI, ı→I, ſ→S, ß→SS
+  // (length-changing). Gated after the fold, byte strings that are not
+  // IBANs under ISO 13616 validated, and a raw-string blocklist upstream
+  // missed what we then approved.
+  it('rejects the ﬁ ligature that used to fold into FI', () => {
+    const r = validate('ﬁ2112345600000785');
+    expect(r.valid).toBe(false);
+    expect(r.error).toBe('invalid_format');
+  });
+
+  it('rejects dotless ı, long ſ and ß', () => {
+    for (const s of ['Fı2112345600000785', 'ſE4550000000058398257466', 'DE44500105175407324931ß']) {
+      expect(validate(s).valid, JSON.stringify(s)).toBe(false);
+    }
+  });
+
+  it('still folds plain ASCII lowercase', () => {
+    expect(validate('fi2112345600000785').valid).toBe(true);
+  });
+});

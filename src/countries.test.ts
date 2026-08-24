@@ -22,11 +22,39 @@ describe('getSepaInfo', () => {
     expect(info.vop_required).toBe(false);
   });
 
-  it('SE is non-eurozone EU with VoP', () => {
+  it('SE is non-eurozone EU whose VoP obligation is dated, not current', () => {
+    // The IPR gives non-euro member states July 2027. `vop_required` answers
+    // "required NOW" — serving true three years early told callers to hold
+    // SEK payouts for a check nobody owes yet. Flips in July 2027.
     const info = getSepaInfo('SE');
     expect(info.member).toBe(true);
     expect(info.schemes).toEqual(['SCT', 'SDD']);
+    expect(info.vop_required).toBe(false);
+  });
+
+  it('BG is euro-area since 2026-01-01 — SCT_INST and VoP now bind it', () => {
+    const info = getSepaInfo('BG');
+    expect(info.schemes).toContain('SCT_INST');
     expect(info.vop_required).toBe(true);
+  });
+
+  it('EUR microstates get euro schemes without the EU obligation', () => {
+    // AD/MC/SM/VA use EUR through monetary agreements and sit in the EPC
+    // schemes, but the IPR does not bind their PSPs — same footing as CH.
+    for (const cc of ['AD', 'MC', 'SM', 'VA']) {
+      const info = getSepaInfo(cc);
+      expect(info.member, cc).toBe(true);
+      expect(info.vop_required, cc).toBe(false);
+    }
+  });
+
+  it('FO and GL are NOT SEPA — Denmark is, its territories are not', () => {
+    for (const cc of ['FO', 'GL']) {
+      const info = getSepaInfo(cc);
+      expect(info.member, cc).toBe(false);
+      expect(info.schemes, cc).toEqual([]);
+      expect(info.vop_required, cc).toBe(false);
+    }
   });
 
   it('BR is not SEPA', () => {

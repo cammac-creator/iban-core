@@ -518,30 +518,56 @@ export const COUNTRY_NAMES: Record<string, string> = {
 // SEPA zone data
 // ---------------------------------------------------------------------------
 
-/** Eurozone countries — SCT_INST mandatory since IPR Oct 2025 */
-const EUROZONE = new Set([
-  'AT', 'BE', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR',
+/**
+ * EU euro-area member states — the PSPs the Instant Payments Regulation
+ * (2024/886) actually binds: SCT_INST and VoP mandatory since Oct 2025.
+ * BG joined the euro area on 2026-01-01.
+ *
+ * Deliberately NOT the same set as "countries using the euro": the four
+ * monetary-agreement microstates use EUR without being EU members, and the
+ * IPR does not bind their PSPs — see EUR_MICROSTATES.
+ */
+const EU_EUROZONE = new Set([
+  'AT', 'BE', 'BG', 'CY', 'DE', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR',
   'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PT', 'SI', 'SK',
-  // Microstates using EUR through monetary agreements
-  'AD', 'MC', 'SM', 'VA',
 ]);
 
-/** All SEPA member countries (EU27 + EEA + CH/GB + microstates + territories) */
+/**
+ * EUR through monetary agreements — SEPA scheme countries, euro currency,
+ * but NOT EU: their PSPs join VoP voluntarily, the same footing as CH/GB/GI.
+ * Serving vop_required:true here told callers to block Andorran payouts
+ * pending a VoP answer no Andorran PSP is legally obliged to give.
+ */
+const EUR_MICROSTATES = new Set(['AD', 'MC', 'SM', 'VA']);
+
+/**
+ * All SEPA scheme countries (EU27 + EEA + CH/GB/GI + microstates).
+ *
+ * FO and GL are deliberately ABSENT: Denmark participates in SEPA, its
+ * autonomous territories are outside the EPC schemes' geographical scope.
+ * They used to ride in as "associated territories" — and then fell through
+ * to vop_required:true, a double overstatement on paid responses.
+ */
 const SEPA_MEMBERS = new Set([
-  ...EUROZONE,
+  ...EU_EUROZONE,
+  ...EUR_MICROSTATES,
   // EU non-eurozone
-  'BG', 'CZ', 'DK', 'HU', 'PL', 'RO', 'SE',
+  'CZ', 'DK', 'HU', 'PL', 'RO', 'SE',
   // EEA non-EU
   'IS', 'LI', 'NO',
   // Other SEPA participants
   'CH', 'GB', 'GI',
-  // Associated territories (through DK)
-  'FO', 'GL',
 ]);
 
-/** Non-eurozone EEA/EU states — VoP mandatory from July 2027 */
+/**
+ * Non-euro EU/EEA states. Their VoP obligation exists on paper but is DATED:
+ * it starts in July 2027 (IPR timeline for non-euro member states; EEA once
+ * incorporated). `vop_required` answers "required NOW", so these serve false
+ * until then — a regulation adopted is not an obligation in force.
+ * ⚠️ Flip this set into the required camp in July 2027.
+ */
 const VOP_DEFERRED = new Set([
-  'BG', 'CZ', 'DK', 'HU', 'PL', 'RO', 'SE',
+  'CZ', 'DK', 'HU', 'PL', 'RO', 'SE',
   'IS', 'LI', 'NO',
 ]);
 
@@ -556,29 +582,26 @@ export interface SepaInfo {
 /**
  * Get SEPA membership, available schemes, and VoP status for a country code.
  *
- * VoP (Verification of Payee) timeline:
- * - Eurozone PSPs: mandatory since 9 Oct 2025
- * - Non-eurozone EEA: mandatory from July 2027
+ * `vop_required` means required NOW, not "a regulation exists":
+ * - EU euro-area PSPs (incl. BG since 2026-01-01): mandatory since 9 Oct 2025
+ * - Non-euro EU/EEA: obligation starts July 2027 — false until then
+ * - EUR microstates (AD/MC/SM/VA), CH, GB, GI: outside the IPR — voluntary
  * - Non-SEPA: not applicable
- * - CH, GB, GI: not covered by EU VoP regulation
  */
 export function getSepaInfo(countryCode: string): SepaInfo {
   if (!SEPA_MEMBERS.has(countryCode)) {
     return { member: false, schemes: [], vop_required: false };
   }
-
-  // CH, GB, GI are SEPA participants but not subject to EU VoP regulation
-  const nonEuSepa = new Set(['CH', 'GB', 'GI']);
-
-  if (EUROZONE.has(countryCode)) {
+  if (EU_EUROZONE.has(countryCode)) {
     return { member: true, schemes: ['SCT', 'SDD', 'SCT_INST'], vop_required: true };
   }
-  if (VOP_DEFERRED.has(countryCode)) {
-    // VoP mandatory from July 2027 for these — flag as required (regulation adopted)
-    return { member: true, schemes: ['SCT', 'SDD'], vop_required: true };
+  if (EUR_MICROSTATES.has(countryCode)) {
+    // SCT_INST is AVAILABLE in the euro microstates (scheme participation is
+    // bank-level); what they lack is the EU obligation, hence vop false.
+    return { member: true, schemes: ['SCT', 'SDD', 'SCT_INST'], vop_required: false };
   }
-  // CH, GB, GI, FO, GL — SEPA but no EU VoP obligation
-  return { member: true, schemes: ['SCT', 'SDD'], vop_required: !nonEuSepa.has(countryCode) };
+  // Non-euro EU/EEA (deferred to July 2027) and CH/GB/GI (never bound).
+  return { member: true, schemes: ['SCT', 'SDD'], vop_required: false };
 }
 
 // ---------------------------------------------------------------------------

@@ -88,17 +88,25 @@ export function validate(input: string): IbanResult {
     };
   }
 
-  // Step 1 — Clean
-  const cleaned = input.replace(/[\s-]/g, '').toUpperCase();
+  // Step 1 — Clean. The charset gate runs on the RAW characters, BEFORE
+  // toUpperCase(): Unicode case-mapping folds non-ASCII into A-Z — ﬁ→FI,
+  // ı→I, ſ→S, ß→SS (length-changing) — so a gate placed after the fold
+  // accepted byte strings that are not IBANs under ISO 13616, and two
+  // byte-distinct inputs normalized to the same "valid" IBAN. A caller
+  // keying a blocklist on the raw string would miss what we then approved.
+  const stripped = input.replace(/[\s-]/g, '');
 
-  if (!/^[A-Z0-9]+$/.test(cleaned)) {
+  if (!/^[A-Za-z0-9]+$/.test(stripped)) {
     return {
-      iban: cleaned,
+      iban: stripped,
       valid: false,
       error: 'invalid_format',
       error_detail: 'IBAN contains invalid characters. Only letters and digits are allowed.',
     };
   }
+
+  // Safe to fold now: every character is ASCII.
+  const cleaned = stripped.toUpperCase();
 
   if (cleaned.length < 5) {
     return {
