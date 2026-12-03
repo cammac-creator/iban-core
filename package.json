@@ -1,6 +1,6 @@
 {
   "name": "ibanforge",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "IBAN validation with EMI/virtual-IBAN detection. Zero dependencies, offline, 89 countries: mod-97 (ISO 13616), BBAN parsing, SEPA + VoP reachability, and issuer classification (Wise, Revolut, N26, Monzo...).",
   "keywords": [
     "iban",
@@ -22,7 +22,7 @@
     "type": "git",
     "url": "git+https://github.com/cammac-creator/iban-core.git"
   },
-  "homepage": "https://github.com/cammac-creator/iban-core",
+  "homepage": "https://ibanforge.com/?src=npm-core",
   "bugs": {
     "url": "https://github.com/cammac-creator/iban-core/issues"
   },
